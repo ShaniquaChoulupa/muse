@@ -34,12 +34,19 @@ jobs:
             https://github.com/sbingner/llvm-project/releases/latest/download/linux-ios-arm64e-clang-toolchain.tar.lzma
           TMP="$(mktemp -d)"
           tar --lzma -xf toolchain.tar.lzma -C "$TMP"
-          # Find wherever bin/clang landed and treat its parent as the toolchain root.
-          CLANG="$(find "$TMP" -type f -name clang -path '*/bin/*' | head -1)"
-          TCROOT="$(dirname "$(dirname "$CLANG")")"
+          # Locate bin/clang WITHOUT -type f: it's a symlink (clang -> clang-XX),
+          # which -type f would skip. Its grandparent is the toolchain root.
+          CLANGPATH="$(find "$TMP" -path '*/bin/clang' | head -1)"
+          if [ -z "$CLANGPATH" ]; then
+            echo "ERROR: clang not found in extracted toolchain. Contents:"
+            find "$TMP" -maxdepth 3 -name 'clang*'
+            exit 1
+          fi
+          TCROOT="$(dirname "$(dirname "$CLANGPATH")")"
+          echo "Toolchain root: $TCROOT"
           mkdir -p "$THEOS/toolchain/linux/iphone"
           cp -a "$TCROOT"/. "$THEOS/toolchain/linux/iphone/"
-          test -x "$THEOS/toolchain/linux/iphone/bin/clang" && echo "Toolchain OK"
+          test -e "$THEOS/toolchain/linux/iphone/bin/clang" && echo "Toolchain OK"
           rm -rf "$TMP" toolchain.tar.lzma
 
       - name: Install iPhoneOS 9.3 SDK (armv7-capable)
