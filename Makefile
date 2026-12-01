@@ -1,7 +1,7 @@
 # muse — iOS 7 iPad lip-sync recorder
 # Builds a 32-bit (armv7) .app / .ipa with Theos against an old iPhoneOS SDK.
 
-TARGET := iphone:clang:9.3:7.0
+TARGET := iphone:clang:10.3:10.0
 ARCHS  := armv7
 
 include $(THEOS)/makefiles/common.mk

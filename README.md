@@ -45,8 +45,10 @@ capture reliable on iOS 7.
    an Ubuntu runner and builds an **unsigned** IPA.
 3. Download it from the run's **Artifacts** (`muse-unsigned`).
 
-> The workflow uses Theos' official installer to fetch the Linux toolchain and
-> SDKs. If the toolchain or SDK URLs ever move, that step is the thing to update.
+> The workflow clones Theos, installs sbingner's Linux clang toolchain, and
+> sparse-checks-out just `iPhoneOS9.3.sdk` (which still has armv7 slices). It
+> pins `ubuntu-22.04` because the toolchain needs `libtinfo5`, dropped in 24.04.
+> If a download URL ever moves, those steps are what to update.
 
 ### Locally on Linux
 

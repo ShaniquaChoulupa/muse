@@ -49,15 +49,15 @@ jobs:
           test -e "$THEOS/toolchain/linux/iphone/bin/clang" && echo "Toolchain OK"
           rm -rf "$TMP" toolchain.tar.lzma
 
-      - name: Install iPhoneOS 9.3 SDK (armv7-capable)
+      - name: Install iPhoneOS 10.3 SDK (armv7-capable)
         run: |
           git clone --filter=blob:none --no-checkout --depth 1 \
             https://github.com/theos/sdks.git "$THEOS/sdks"
           cd "$THEOS/sdks"
           git sparse-checkout init --cone
-          git sparse-checkout set iPhoneOS9.3.sdk
+          git sparse-checkout set iPhoneOS10.3.sdk
           git checkout
-          ls -d "$THEOS/sdks/iPhoneOS9.3.sdk" && echo "SDK OK"
+          ls -d "$THEOS/sdks/iPhoneOS10.3.sdk" && echo "SDK OK"
 
       - name: Build package
         run: |
