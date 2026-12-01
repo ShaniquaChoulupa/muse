@@ -1,0 +1,59 @@
+name: Build muse (unsigned IPA)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot libtinfo5 \
+            git perl zip curl rsync || \
+          sudo apt-get install -y build-essential fakeroot \
+            git perl zip curl rsync
+
+      - name: Install Theos (toolchain + SDKs)
+        run: |
+          # Official installer: clones Theos, a Linux toolchain, and the SDKs.
+          export THEOS=$THEOS
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
+          # Fallback if the installer's env detection skipped a piece:
+          if [ ! -d "$THEOS/sdks" ] || [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null)" ]; then
+            git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          fi
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+
+      - name: Show available SDKs
+        run: ls -1 "$THEOS/sdks" || true
+
+      - name: Build package
+        run: |
+          export THEOS=$THEOS
+          make clean || true
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootful
+          echo "---- staging ----"
+          find . -name "*.ipa" -o -name "*.deb" | sort
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          find . -name "*.ipa" -exec cp {} dist/ \; || true
+          find ./packages -name "*.deb" -exec cp {} dist/ \; || true
+          ls -la dist
+
+      - name: Upload IPA + deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-unsigned
+          path: dist/*
+          if-no-files-found: warn

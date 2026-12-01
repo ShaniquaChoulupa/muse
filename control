@@ -1,0 +1,9 @@
+Package: com.muse.app
+Name: muse
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: An offline lip-sync video recorder for iPad (iOS 7+).
+Maintainer: you
+Author: you
+Section: Multimedia
+Depends: firmware (>= 7.0)
