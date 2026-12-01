@@ -7,7 +7,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # 22.04 still ships libtinfo5, which the Linux clang toolchain needs.
+    runs-on: ubuntu-22.04
     env:
       THEOS: ${{ github.workspace }}/theos
     steps:
@@ -17,38 +18,52 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential fakeroot libtinfo5 \
-            git perl zip curl rsync || \
-          sudo apt-get install -y build-essential fakeroot \
-            git perl zip curl rsync
+          sudo apt-get install -y \
+            build-essential fakeroot rsync perl git curl zip unzip \
+            libtinfo5 libxml2 xz-utils
 
-      - name: Install Theos (toolchain + SDKs)
+      - name: Clone Theos
         run: |
-          # Official installer: clones Theos, a Linux toolchain, and the SDKs.
-          export THEOS=$THEOS
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)" || true
-          # Fallback if the installer's env detection skipped a piece:
-          if [ ! -d "$THEOS/sdks" ] || [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null)" ]; then
-            git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
-          fi
-          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          test -f "$THEOS/makefiles/common.mk" && echo "Theos OK"
 
-      - name: Show available SDKs
-        run: ls -1 "$THEOS/sdks" || true
+      - name: Install Linux toolchain (sbingner clang)
+        run: |
+          cd "$THEOS"
+          curl -L -o toolchain.tar.lzma \
+            https://github.com/sbingner/llvm-project/releases/latest/download/linux-ios-arm64e-clang-toolchain.tar.lzma
+          TMP="$(mktemp -d)"
+          tar --lzma -xf toolchain.tar.lzma -C "$TMP"
+          # Find wherever bin/clang landed and treat its parent as the toolchain root.
+          CLANG="$(find "$TMP" -type f -name clang -path '*/bin/*' | head -1)"
+          TCROOT="$(dirname "$(dirname "$CLANG")")"
+          mkdir -p "$THEOS/toolchain/linux/iphone"
+          cp -a "$TCROOT"/. "$THEOS/toolchain/linux/iphone/"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang" && echo "Toolchain OK"
+          rm -rf "$TMP" toolchain.tar.lzma
+
+      - name: Install iPhoneOS 9.3 SDK (armv7-capable)
+        run: |
+          git clone --filter=blob:none --no-checkout --depth 1 \
+            https://github.com/theos/sdks.git "$THEOS/sdks"
+          cd "$THEOS/sdks"
+          git sparse-checkout init --cone
+          git sparse-checkout set iPhoneOS9.3.sdk
+          git checkout
+          ls -d "$THEOS/sdks/iPhoneOS9.3.sdk" && echo "SDK OK"
 
       - name: Build package
         run: |
-          export THEOS=$THEOS
           make clean || true
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootful
-          echo "---- staging ----"
-          find . -name "*.ipa" -o -name "*.deb" | sort
+          make package FINALPACKAGE=1
+          echo "---- artifacts produced ----"
+          find . \( -name "*.ipa" -o -name "*.deb" \) | sort
 
       - name: Collect artifacts
         run: |
           mkdir -p dist
           find . -name "*.ipa" -exec cp {} dist/ \; || true
-          find ./packages -name "*.deb" -exec cp {} dist/ \; || true
+          find . -name "*.deb" -exec cp {} dist/ \; || true
           ls -la dist
 
       - name: Upload IPA + deb
